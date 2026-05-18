@@ -1,0 +1,230 @@
+#include "demo.h"
+#include "globals.h"
+#include "shader.h"
+#include "maths.h"
+#include "camera.h"
+#include "mesh.h"
+#include "object.h"
+#include "material.h"
+
+#define CUBE_COUNT 44
+
+/* TODO: use inverse transpose for normals.
+ * Should we upload the model matrix and view/projection, and then create
+ * mvp and inverse transpose
+ * OR
+ * calculate inverse tranpose and MVP on CPU, and upload them? */
+static char* vertSrc =
+    "#version 120\n"
+    "attribute vec3 a_position;\n"
+    "attribute vec3 a_normal;\n"
+    "uniform mat4 u_mvp;\n"
+    "uniform mat4 u_model;\n"
+    "varying vec3 v_worldPos;\n"
+    "varying vec3 v_worldNormal;\n"
+    "void main() {\n"
+    "   v_worldPos = (u_model * vec4(a_position, 1.0)).xyz;\n"
+    "   v_worldNormal = normalize(mat3(u_model) * a_normal);\n"
+    "   gl_Position = u_mvp * vec4(a_position, 1.0);\n"
+    "}\n";
+
+static char* fragSrc =
+    "#version 120\n"
+    "uniform vec3 u_diffuse;\n"
+    "uniform vec3 u_specular;\n"
+    "uniform float u_shininess;\n"
+    "uniform vec3 u_viewPos;\n"
+    "varying vec3 v_worldPos;\n"
+    "varying vec3 v_worldNormal;\n"
+    "void main() {\n"
+    "   float ambient = 0.15f;\n"
+    "   vec3 N = normalize(v_worldNormal);\n"
+    "   vec3 L = normalize(vec3(1.0, 1.0, 1.0));\n"
+    "   float diff = max(dot(N, L), 0.0);\n"
+    "   vec3 V = normalize(u_viewPos - v_worldPos);\n"
+    "   vec3 H = normalize(L + V);\n"
+    "   float spec = pow(max(dot(N, H), 0.0), u_shininess);\n"
+    "   vec3 color = u_diffuse * (ambient + diff) + u_specular * spec;\n"
+    "   gl_FragColor = vec4(color, 1.0);\n"
+    "}\n";
+static GLuint program;
+static GLint loc_a_position;
+static GLint loc_a_normal;
+static GLint loc_u_mvp;
+static GLint loc_u_model;
+static GLint loc_u_diffuse;
+static GLint loc_u_specular;
+static GLint loc_u_shininess;
+static GLint loc_u_viewPos;
+static Mat4 mvp;
+static Camera cam;
+static Mat4 vp;
+static Mesh cubeMesh;
+static Material material;
+static Object cubeObjects[CUBE_COUNT];
+
+void Init(void) {
+    int i;
+
+    if (!(program = ShaderCreateProgram(vertSrc, fragSrc))) {
+        fprintf(stderr, "Failed to create shader program!\n");
+    }
+
+    loc_a_position = glGetAttribLocation(program, "a_position");
+    loc_a_normal = glGetAttribLocation(program, "a_normal");
+    loc_u_mvp = glGetUniformLocation(program, "u_mvp");
+    loc_u_model = glGetUniformLocation(program, "u_model");
+    loc_u_diffuse = glGetUniformLocation(program, "u_diffuse");
+    loc_u_specular = glGetUniformLocation(program, "u_specular");
+    loc_u_shininess = glGetUniformLocation(program, "u_shininess");
+    loc_u_viewPos = glGetUniformLocation(program, "u_viewPos");
+
+    MaterialMake(&material,
+            Vec3Make(0.85f, 0.2f, 0.5f),
+            Vec3Make(1.0f, 1.0f, 1.0f),
+            32.0f,
+            program);
+
+    float cube_verts[] = {
+        /* pos                  normal              */
+        /* front (+Z) */
+        -0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
+         0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
+         0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
+        -0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
+        /* back (-Z) */
+         0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
+        -0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
+        -0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
+         0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
+        /* left (-X) */
+        -0.5f, -0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,
+        -0.5f, -0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,
+        -0.5f,  0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,
+        -0.5f,  0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,
+        /* right (+X) */
+         0.5f, -0.5f,  0.5f,   1.0f,  0.0f,  0.0f,
+         0.5f, -0.5f, -0.5f,   1.0f,  0.0f,  0.0f,
+         0.5f,  0.5f, -0.5f,   1.0f,  0.0f,  0.0f,
+         0.5f,  0.5f,  0.5f,   1.0f,  0.0f,  0.0f,
+        /* top (+Y) */
+        -0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,
+         0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,
+         0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,
+        -0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,
+        /* bottom (-Y) */
+        -0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,
+         0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,
+         0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f,
+        -0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f
+    };
+    unsigned int cube_indices[] = {
+         0,  1,  2,   2,  3,  0,
+         4,  5,  6,   6,  7,  4,
+         8,  9, 10,  10, 11,  8,
+        12, 13, 14,  14, 15, 12,
+        16, 17, 18,  18, 19, 16,
+        20, 21, 22,  22, 23, 20
+    };
+    
+    cubeMesh.vBuf = cube_verts;
+    cubeMesh.eBuf = cube_indices;
+    cubeMesh.vBufSize = sizeof(cube_verts);
+    cubeMesh.eBufSize = sizeof(cube_indices);
+
+    if (MeshUpload(&cubeMesh) != MESH_UPLOAD_SUCCESS) {
+        fprintf(stderr, "Failed to upload mesh!\n");
+    }
+
+    for (i = 0; i < CUBE_COUNT; ++i) {
+        ObjectMake(&cubeObjects[i], &cubeMesh, material);
+        cubeObjects[i].pos.z = -3.0f * (i + 1);
+    }
+
+    /* This is just application-specific misc OpenGL setup.
+     * It's also not necessarily a 'set once and forget' thing. There are
+     * reasons why you might want to turn it off and then back on. */
+    glEnable(GL_DEPTH_TEST);
+
+    CameraInit(&cam, WINDOW_WIDTH / WINDOW_HEIGHT, 60.0f);
+    CameraSetPosition(&cam, 0.0f, 0.0f, 4.0f);
+}
+void Update(void) {
+    int i;
+
+    if (keys[VK_UP]) CameraMoveLocal(&cam, 0, 0, 1, g_dt);
+    if (keys[VK_DOWN]) CameraMoveLocal(&cam, 0, 0, -1, g_dt);
+    if (keys[VK_LEFT]) CameraMoveLocal(&cam, -1, 0, 0, g_dt);
+    if (keys[VK_RIGHT]) CameraMoveLocal(&cam, 1, 0, 0, g_dt);
+
+    for (i = 0; i < CUBE_COUNT; ++i) {
+        cubeObjects[i].rot.y += 3.0f * g_dt;
+        cubeObjects[i].rot.x += 1.6f * g_dt;
+
+        ObjectRebuildMatModel(&cubeObjects[i]);
+    }
+
+    CameraUpdate(&cam);
+}
+void Render(void) {
+    int i;
+
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    vp = CameraGetVP(&cam);
+
+    for (i = 0; i < CUBE_COUNT; ++i) {
+        Mat4Mul(&mvp, &vp, &cubeObjects[i].matModel);
+        glUseProgram(cubeObjects[i].material.shaderProgramHandle);
+        
+        glUniformMatrix4fv(loc_u_mvp, 1, GL_FALSE, mvp.m);
+        glUniformMatrix4fv(loc_u_model, 1, GL_FALSE, cubeObjects[i].matModel.m);
+        glUniform3f(loc_u_diffuse,
+            cubeObjects[i].material.diffuse.x,
+            cubeObjects[i].material.diffuse.y,
+            cubeObjects[i].material.diffuse.z);
+        glUniform3f(loc_u_specular,
+            cubeObjects[i].material.specular.x,
+            cubeObjects[i].material.specular.y,
+            cubeObjects[i].material.specular.z);
+        glUniform1f(loc_u_shininess, cubeObjects[i].material.shininess);
+        glUniform3f(loc_u_viewPos, cam.pos.x, cam.pos.y, cam.pos.z);
+
+        glBindBuffer(GL_ARRAY_BUFFER, cubeObjects[i].mesh->vBufHandle);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cubeObjects[i].mesh->eBufHandle);
+
+        glEnableVertexAttribArray(loc_a_position);
+        glVertexAttribPointer(loc_a_position, 3, GL_FLOAT, GL_FALSE,
+            6 * sizeof(float), (void*)0);
+
+        glEnableVertexAttribArray(loc_a_normal);
+        glVertexAttribPointer(loc_a_normal, 3, GL_FLOAT, GL_FALSE,
+            6 * sizeof(float), (void*)(3 * sizeof(float)));
+
+        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+        glDisableVertexAttribArray(loc_a_position);
+        glDisableVertexAttribArray(loc_a_normal);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+        glUseProgram(0);
+    }
+}
+void Shutdown(void) {
+    int i;
+
+    for (i = 0; i < CUBE_COUNT; ++i) {
+        if (cubeObjects[i].mesh->vBufHandle) {
+            glDeleteBuffers(1, &cubeObjects[i].mesh->vBufHandle);
+            cubeObjects[i].mesh->vBufHandle = 0;
+        }
+        if (cubeObjects[i].mesh->eBufHandle) {
+            glDeleteBuffers(1, &cubeObjects[i].mesh->eBufHandle);
+            cubeObjects[i].mesh->eBufHandle = 0;
+        }
+        if (cubeObjects[i].material.shaderProgramHandle) {
+            glDeleteProgram(cubeObjects[i].material.shaderProgramHandle);
+            cubeObjects[i].material.shaderProgramHandle = 0;
+        }
+    }
+}

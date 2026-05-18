@@ -1,0 +1,53 @@
+#include "timer.h"
+
+/*
+ * Smoothing factor for the exponential moving average.
+ * Lower values = smoother but slower to react.
+ * 0.05 means each frame contributes 5% to the average,
+ * so it takes roughly 20 frames to mostly reflect a change.
+ */
+#define FPS_SMOOTHING 0.05f
+
+#define MIN_FRAME_TICKS 1
+
+void TimerInit(Timer* t, long long frequency, long long currentTick) {
+    t->frequency = frequency;
+    t->lastTick = currentTick;
+    t->startTick = currentTick;
+    t->deltaTicks = 0;
+    t->dt = 0.0f;
+    t->et = 0.0f;
+    t->fpsSmoothed = 0.0f;
+}
+
+void TimerUpdate(Timer* t, long long currentTick) {
+    float fps;
+
+    t->deltaTicks = currentTick - t->lastTick;
+    if (t->deltaTicks < MIN_FRAME_TICKS) {
+        t->deltaTicks = MIN_FRAME_TICKS;
+    }
+    t->lastTick = currentTick;
+
+    /*
+     * Convert to float only here, and only the values we
+     * actually need as floats. The division of two long longs
+     * would lose the fractional part, so we cast for dt.
+     */
+    t->dt = (float)t->deltaTicks / (float)t->frequency;
+    t->et = (float)(currentTick - t->startTick) / (float)t->frequency;
+
+    /*
+     * Exponential moving average:
+     *   smoothed = smoothed + alpha * (sample - smoothed)
+     *
+     * On the first frame, fpsSmoothed is 0, so we seed it
+     * directly to avoid a slow ramp-up from zero.
+     */
+    fps = 1.0f / t->dt;
+    if (t->fpsSmoothed < 1.0f) {
+        t->fpsSmoothed = fps;
+    } else {
+        t->fpsSmoothed += FPS_SMOOTHING * (fps - t->fpsSmoothed);
+    }
+}

@@ -1,0 +1,26 @@
+#ifndef TIMER_H
+#define TIMER_H
+
+typedef struct {
+    long long frequency;    /* ticks per second, set once at init */
+    long long lastTick;     /* tick count at end of previous frame */
+    long long deltaTicks;   /* ticks elapsed during last frame */
+    long long startTick;    /* tick count at init, for elapsed time */
+    float dt;               /* delta time in seconds (derived) */
+    float et;               /* elapsed time in seconds (derived) */
+    float fpsSmoothed;      /* exponential moving average fps */
+} Timer;
+
+/*
+ * Initialize the timer. Takes the performance counter frequency
+ * and the current tick count, both provided by the platform layer.
+ */
+void TimerInit(Timer* t, long long frequency, long long currentTick);
+
+/*
+ * Call once per frame with the current tick count.
+ * Updates dt, et, and smoothed fps.
+ */
+void TimerUpdate(Timer* t, long long currentTick);
+
+#endif /* TIMER_H */
