@@ -33,6 +33,11 @@
 #define GL_STATIC_DRAW                  0x88E4
 #endif
 
+/* Textures */
+#ifndef GL_TEXTURE0
+#define GL_TEXTURE0                     0x84C0
+#endif
+
 /* Shader types */
 #ifndef GL_FRAGMENT_SHADER
 #define GL_FRAGMENT_SHADER              0x8B30
@@ -66,6 +71,14 @@ extern PFNGLGENBUFFERSPROC          glGenBuffers;
 extern PFNGLDELETEBUFFERSPROC       glDeleteBuffers;
 extern PFNGLBINDBUFFERPROC          glBindBuffer;
 extern PFNGLBUFFERDATAPROC          glBufferData;
+
+/*****************************   Textures     *********************************/
+
+typedef void (APIENTRY *PFNGLACTIVETEXTUREPROC)(GLenum texture);
+typedef void (APIENTRY *PFNGLUNIFORM1IPROC)(GLint location, GLint v0);
+
+extern PFNGLACTIVETEXTUREPROC       glActiveTexture;
+extern PFNGLUNIFORM1IPROC           glUniform1i;
 
 /*****************************    Shaders    **********************************/
 

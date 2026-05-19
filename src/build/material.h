@@ -9,9 +9,10 @@ typedef struct {
     Vec3 specular;
     float shininess;
     GLuint shaderProgramHandle;
+    GLuint textureHandle;
 } Material;
 
 void MaterialMake(Material* m, Vec3 diffuse, Vec3 specular, float shininess,
-        GLuint shaderProgramHandle);
+        GLuint shaderProgramHandle, GLuint textureHandle);
 
 #endif /* MATERIAL_H */

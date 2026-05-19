@@ -7,6 +7,7 @@
 #include "mesh.h"
 #include "object.h"
 #include "material.h"
+#include "texture.h"
 
 #include <stdlib.h>
 #include <time.h>
@@ -24,13 +25,16 @@ static char* vertSrc =
     "#version 120\n"
     "attribute vec3 a_position;\n"
     "attribute vec3 a_normal;\n"
+    "attribute vec2 a_texCoord;\n"
     "uniform mat4 u_mvp;\n"
     "uniform mat4 u_model;\n"
     "varying vec3 v_worldPos;\n"
     "varying vec3 v_worldNormal;\n"
+    "varying vec2 v_texCoord;\n"
     "void main() {\n"
     "   v_worldPos = (u_model * vec4(a_position, 1.0)).xyz;\n"
     "   v_worldNormal = normalize(mat3(u_model) * a_normal);\n"
+    "   v_texCoord = a_texCoord;\n"
     "   gl_Position = u_mvp * vec4(a_position, 1.0);\n"
     "}\n";
 
@@ -40,9 +44,12 @@ static char* fragSrc =
     "uniform vec3 u_specular;\n"
     "uniform float u_shininess;\n"
     "uniform vec3 u_viewPos;\n"
+    "uniform sampler2D u_texture;\n"
     "varying vec3 v_worldPos;\n"
     "varying vec3 v_worldNormal;\n"
+    "varying vec2 v_texCoord;\n"
     "void main() {\n"
+    "   vec4 texColor = texture2D(u_texture, v_texCoord);\n"
     "   float ambient = 0.15;\n"
     "   vec3 N = normalize(v_worldNormal);\n"
     "   vec3 L = normalize(vec3(1.0, 1.0, 1.0));\n"
@@ -50,19 +57,22 @@ static char* fragSrc =
     "   vec3 V = normalize(u_viewPos - v_worldPos);\n"
     "   vec3 H = normalize(L + V);\n"
     "   float spec = pow(max(dot(N, H), 0.0), u_shininess);\n"
-    "   vec3 color = u_diffuse * (ambient + diff) + u_specular * spec;\n"
-    "   gl_FragColor = vec4(color, 1.0);\n"
+    "   vec3 color = texColor.rgb * u_diffuse * (ambient + diff)"
+    " + u_specular * spec;\n"
+    "   gl_FragColor = vec4(color, texColor.a);\n"
     "}\n";
 
 static GLuint program;
 static GLint loc_a_position;
 static GLint loc_a_normal;
+static GLint loc_a_texCoord;
 static GLint loc_u_mvp;
 static GLint loc_u_model;
 static GLint loc_u_diffuse;
 static GLint loc_u_specular;
 static GLint loc_u_shininess;
 static GLint loc_u_viewPos;
+static GLint loc_u_texture;
 static Mat4 mvp;
 static Camera cam;
 static Mat4 vp;
@@ -70,6 +80,7 @@ static Mesh cubeMesh;
 static Object cubeObjects[CUBE_COUNT];
 static Vec3 cubeVelocities[CUBE_COUNT];
 static Vec3 cubeRotSpeeds[CUBE_COUNT];
+static Texture checkerTex;
 
 /* returns a float in [lo, hi] */
 static float RandRange(float lo, float hi) {
@@ -80,38 +91,38 @@ void Init(void) {
     int i;
 
     float cube_verts[] = {
-        /* pos                  normal              */
-        /* front (+Z) */
-        -0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
-         0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
-         0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
-        -0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,
-        /* back (-Z) */
-         0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
-        -0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
-        -0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
-         0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,
-        /* left (-X) */
-        -0.5f, -0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,
-        -0.5f, -0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,
-        -0.5f,  0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,
-        -0.5f,  0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,
-        /* right (+X) */
-         0.5f, -0.5f,  0.5f,   1.0f,  0.0f,  0.0f,
-         0.5f, -0.5f, -0.5f,   1.0f,  0.0f,  0.0f,
-         0.5f,  0.5f, -0.5f,   1.0f,  0.0f,  0.0f,
-         0.5f,  0.5f,  0.5f,   1.0f,  0.0f,  0.0f,
-        /* top (+Y) */
-        -0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,
-         0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,
-         0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,
-        -0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,
-        /* bottom (-Y) */
-        -0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,
-         0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,
-         0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f,
-        -0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f
-    };
+        /* pos                  normal               uv          */
+    	/* front (+Z) */
+    	-0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,  0.0f, 0.0f,
+    	 0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f,  1.0f, 0.0f,
+    	 0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,  1.0f, 1.0f,
+    	-0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f,  0.0f, 1.0f,
+    	/* back (-Z) */
+    	 0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,  0.0f, 0.0f,
+    	-0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f,  1.0f, 0.0f,
+    	-0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,  1.0f, 1.0f,
+    	 0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f,  0.0f, 1.0f,
+    	/* left (-X) */
+    	-0.5f, -0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,  0.0f, 0.0f,
+    	-0.5f, -0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+    	-0.5f,  0.5f,  0.5f,  -1.0f,  0.0f,  0.0f,  1.0f, 1.0f,
+    	-0.5f,  0.5f, -0.5f,  -1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+    	/* right (+X) */
+     	 0.5f, -0.5f,  0.5f,   1.0f,  0.0f,  0.0f,  0.0f, 0.0f,
+    	 0.5f, -0.5f, -0.5f,   1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+    	 0.5f,  0.5f, -0.5f,   1.0f,  0.0f,  0.0f,  1.0f, 1.0f,
+    	 0.5f,  0.5f,  0.5f,   1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+    	/* top (+Y) */
+    	-0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,  0.0f, 0.0f,
+    	 0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f,  1.0f, 0.0f,
+    	 0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,  1.0f, 1.0f,
+    	-0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f,  0.0f, 1.0f,
+    	/* bottom (-Y) */
+    	-0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,  0.0f, 0.0f,
+    	 0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f,  1.0f, 0.0f,
+    	 0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f,  1.0f, 1.0f,
+    	-0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f,  0.0f, 1.0f
+    	};
     unsigned int cube_indices[] = {
          0,  1,  2,   2,  3,  0,
          4,  5,  6,   6,  7,  4,
@@ -129,12 +140,18 @@ void Init(void) {
 
     loc_a_position = glGetAttribLocation(program, "a_position");
     loc_a_normal = glGetAttribLocation(program, "a_normal");
+    loc_a_texCoord = glGetAttribLocation(program, "a_texCoord");
     loc_u_mvp = glGetUniformLocation(program, "u_mvp");
     loc_u_model = glGetUniformLocation(program, "u_model");
     loc_u_diffuse = glGetUniformLocation(program, "u_diffuse");
     loc_u_specular = glGetUniformLocation(program, "u_specular");
     loc_u_shininess = glGetUniformLocation(program, "u_shininess");
     loc_u_viewPos = glGetUniformLocation(program, "u_viewPos");
+    loc_u_texture = glGetUniformLocation(program, "u_texture");
+
+    unsigned char white[4] = { 255, 255, 255, 255 };
+    unsigned char black[4] = { 40, 40, 40, 255 };
+    checkerTex = TextureMakeCheckerboard(64, 64, 16, white, black);
 
     cubeMesh.vBuf = cube_verts;
     cubeMesh.eBuf = cube_indices;
@@ -157,7 +174,8 @@ void Init(void) {
                      RandRange(0.3f, 1.0f),
                      RandRange(0.3f, 1.0f)),
             RandRange(8.0f, 128.0f),
-            program);
+            program,
+            checkerTex.handle);
 
         ObjectMake(&cubeObjects[i], &cubeMesh, mat);
 
@@ -251,17 +269,25 @@ void Render(void) {
 
     glUseProgram(program);
 
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, checkerTex.handle);
+    glUniform1i(loc_u_texture, 0);
+
     /* bind the shared mesh once */
     glBindBuffer(GL_ARRAY_BUFFER, cubeMesh.vBufHandle);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cubeMesh.eBufHandle);
 
     glEnableVertexAttribArray(loc_a_position);
     glVertexAttribPointer(loc_a_position, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float), (void*)0);
+        8 * sizeof(float), (void*)0);
 
     glEnableVertexAttribArray(loc_a_normal);
     glVertexAttribPointer(loc_a_normal, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float), (void*)(3 * sizeof(float)));
+        8 * sizeof(float), (void*)(3 * sizeof(float)));
+
+    glEnableVertexAttribArray(loc_a_texCoord);
+    glVertexAttribPointer(loc_a_texCoord, 2, GL_FLOAT, GL_FALSE,
+        8 * sizeof(float), (void*)(6 * sizeof(float)));
 
     glUniform3f(loc_u_viewPos, cam.pos.x, cam.pos.y, cam.pos.z);
 
@@ -286,12 +312,15 @@ void Render(void) {
 
     glDisableVertexAttribArray(loc_a_position);
     glDisableVertexAttribArray(loc_a_normal);
+    glDisableVertexAttribArray(loc_a_texCoord);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glUseProgram(0);
 }
 
 void Shutdown(void) {
+    TextureDestroy(&checkerTex);
+
     if (cubeMesh.vBufHandle) {
         glDeleteBuffers(1, &cubeMesh.vBufHandle);
         cubeMesh.vBufHandle = 0;

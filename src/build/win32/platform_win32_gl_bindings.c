@@ -10,6 +10,11 @@ PFNGLDELETEBUFFERSPROC          glDeleteBuffers         = NULL;
 PFNGLBINDBUFFERPROC             glBindBuffer            = NULL;
 PFNGLBUFFERDATAPROC             glBufferData            = NULL;
 
+/*****************************    Textures    *********************************/
+
+PFNGLACTIVETEXTUREPROC          glActiveTexture         = NULL;
+PFNGLUNIFORM1IPROC              glUniform1i             = NULL;
+
 /*****************************    Shaders    **********************************/
 
 PFNGLCREATESHADERPROC           glCreateShader          = NULL;
@@ -57,6 +62,9 @@ int LoadGLFunctions(void) {
     LOAD(glDeleteBuffers);
     LOAD(glBindBuffer);
     LOAD(glBufferData);
+
+    LOAD(glActiveTexture);
+    LOAD(glUniform1i);
 
     LOAD(glCreateShader);
     LOAD(glShaderSource);
