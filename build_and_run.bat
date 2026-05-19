@@ -8,9 +8,11 @@ cd src\build
 C:\msys64\mingw32\bin\i686-w64-mingw32-gcc ^
     *.c win32\*.c ^
     -I. ^
-    -O0 -pedantic -static -DFLEW_STATIC ^
+    -O0 -pedantic -static ^
     -o ..\..\bin\RasterBlaster.exe ^
-    -lglew32 -lopengl32 -lgdi32 -lm
+    -lopengl32 -lgdi32 -lm
+
+set BUILD_ERR=%ERRORLEVEL%
 
 for %%A in (..\..\warnings.tmp) do if %%~zA gtr 0 (
     type ..\..\warnings.tmp
@@ -20,8 +22,8 @@ for %%A in (..\..\warnings.tmp) do if %%~zA gtr 0 (
 )
 del ..\..\warnings.tmp 2>nul
 
-if %ERRORLEVEL% neq 0 (
-    echo Build failed with error code %ERRORLEVEL%
+if %BUILD_ERR% neq 0 (
+    echo Build failed with error code %BUILD_ERR%
     popd
     pause
     exit /b 1

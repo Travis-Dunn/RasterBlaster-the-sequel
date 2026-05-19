@@ -90,6 +90,8 @@ static float RandRange(float lo, float hi) {
 void Init(void) {
     int i;
 
+    g_arena = ArenaCreate(1024 * 64);
+
     float cube_verts[] = {
         /* pos                  normal               uv          */
     	/* front (+Z) */
@@ -333,4 +335,6 @@ void Shutdown(void) {
         glDeleteProgram(program);
         program = 0;
     }
+
+    ArenaDestroy(g_arena);
 }

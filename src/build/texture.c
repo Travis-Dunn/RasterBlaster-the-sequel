@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "texture.h"
+#include "globals.h"
 
 /* temp demo helper */
 Texture TextureMakeCheckerboard(int width, int height, int checkSize,
@@ -13,7 +14,7 @@ Texture TextureMakeCheckerboard(int width, int height, int checkSize,
     tex.height = height;
     tex.handle = 0;
 
-    pixels = (unsigned char*) malloc(width * height * 4);
+    pixels = (unsigned char*)ArenaAlloc(g_arena, width * height * 4);
     if (!pixels) return tex;
 
     for (y = 0; y < height; ++y) {
@@ -37,7 +38,7 @@ Texture TextureMakeCheckerboard(int width, int height, int checkSize,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    free(pixels);
+    ArenaClear(g_arena);
     return tex;
 }
 
