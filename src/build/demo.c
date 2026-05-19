@@ -8,6 +8,7 @@
 #include "object.h"
 #include "material.h"
 #include "texture.h"
+#include "ply.h"
 
 #include <stdlib.h>
 #include <time.h>
@@ -63,9 +64,6 @@ static char* fragSrc =
     "}\n";
 
 static GLuint program;
-static GLint loc_a_position;
-static GLint loc_a_normal;
-static GLint loc_a_texCoord;
 static GLint loc_u_mvp;
 static GLint loc_u_model;
 static GLint loc_u_diffuse;
@@ -73,6 +71,7 @@ static GLint loc_u_specular;
 static GLint loc_u_shininess;
 static GLint loc_u_viewPos;
 static GLint loc_u_texture;
+static GLint attrLocs[MESH_ATTR_COUNT];
 static Mat4 mvp;
 static Camera cam;
 static Mat4 vp;
@@ -81,11 +80,9 @@ static Object cubeObjects[CUBE_COUNT];
 static Vec3 cubeVelocities[CUBE_COUNT];
 static Vec3 cubeRotSpeeds[CUBE_COUNT];
 static Texture checkerTex;
-
-/* returns a float in [lo, hi] */
-static float RandRange(float lo, float hi) {
-    return lo + (float)rand() / (float)RAND_MAX * (hi - lo);
-}
+static Mesh teapotMesh;
+static Object teapotObject;
+static Material teapotMaterial;
 
 void Init(void) {
     int i;
@@ -140,9 +137,18 @@ void Init(void) {
         fprintf(stderr, "Failed to create shader program!\n");
     }
 
-    loc_a_position = glGetAttribLocation(program, "a_position");
-    loc_a_normal = glGetAttribLocation(program, "a_normal");
-    loc_a_texCoord = glGetAttribLocation(program, "a_texCoord");
+    /* Build attribute location table.
+     * -1 means the shader doesn't use that attribute. */
+    for (i = 0; i < MESH_ATTR_COUNT; ++i) {
+        attrLocs[i] = -1;
+    }
+    attrLocs[MESH_ATTR_IDX_POSITION] =
+        glGetAttribLocation(program, "a_position");
+    attrLocs[MESH_ATTR_IDX_NORMAL] =
+        glGetAttribLocation(program, "a_normal");
+    attrLocs[MESH_ATTR_IDX_TEXCOORD0] =
+        glGetAttribLocation(program, "a_texCoord");
+
     loc_u_mvp = glGetUniformLocation(program, "u_mvp");
     loc_u_model = glGetUniformLocation(program, "u_model");
     loc_u_diffuse = glGetUniformLocation(program, "u_diffuse");
@@ -155,6 +161,8 @@ void Init(void) {
     unsigned char black[4] = { 40, 40, 40, 255 };
     checkerTex = TextureMakeCheckerboard(64, 64, 16, white, black);
 
+    VertexFormatBuild(&cubeMesh.fmt,
+            MESH_ATTR_POSITION | MESH_ATTR_NORMAL | MESH_ATTR_TEXCOORD0);
     cubeMesh.vBuf = cube_verts;
     cubeMesh.eBuf = cube_indices;
     cubeMesh.vBufSize = sizeof(cube_verts);
@@ -164,40 +172,66 @@ void Init(void) {
         fprintf(stderr, "Failed to upload mesh!\n");
     }
 
+    if (PlyLoad("data/utah_teapot.ply", &teapotMesh) != PLY_SUCCESS) {
+        fprintf(stderr, "Failed to load teapot mesh!\n");
+    }
+    if (MeshUpload(&teapotMesh) != MESH_UPLOAD_SUCCESS) {
+        fprintf(stderr, "Failed to upload teapot mesh!\n");
+    }
+
     for (i = 0; i < CUBE_COUNT; ++i) {
         Material mat;
         float s;
 
         MaterialMake(&mat,
-            Vec3Make(RandRange(0.15f, 1.0f),
-                     RandRange(0.15f, 1.0f),
-                     RandRange(0.15f, 1.0f)),
-            Vec3Make(RandRange(0.3f, 1.0f),
-                     RandRange(0.3f, 1.0f),
-                     RandRange(0.3f, 1.0f)),
-            RandRange(8.0f, 128.0f),
+            Vec3Make(_RandRange(0.15f, 1.0f),
+                     _RandRange(0.15f, 1.0f),
+                     _RandRange(0.15f, 1.0f)),
+            Vec3Make(_RandRange(0.3f, 1.0f),
+                     _RandRange(0.3f, 1.0f),
+                     _RandRange(0.3f, 1.0f)),
+            _RandRange(8.0f, 128.0f),
             program,
             checkerTex.handle);
 
         ObjectMake(&cubeObjects[i], &cubeMesh, mat);
 
-        cubeObjects[i].pos.x = RandRange(-BOX_HALF_X + 1.0f, BOX_HALF_X - 1.0f);
-        cubeObjects[i].pos.y = RandRange(-BOX_HALF_Y + 1.0f, BOX_HALF_Y - 1.0f);
-        cubeObjects[i].pos.z = RandRange(-BOX_HALF_Z + 1.0f, BOX_HALF_Z - 1.0f);
+        cubeObjects[i].pos.x = _RandRange(-BOX_HALF_X + 1.0f,
+                BOX_HALF_X - 1.0f);
+        cubeObjects[i].pos.y = _RandRange(-BOX_HALF_Y + 1.0f,
+                BOX_HALF_Y - 1.0f);
+        cubeObjects[i].pos.z = _RandRange(-BOX_HALF_Z + 1.0f,
+                BOX_HALF_Z - 1.0f);
 
-        s = RandRange(0.2f, 1.0f);
+        s = _RandRange(0.2f, 1.0f);
         cubeObjects[i].scale = Vec3Make(s, s, s);
 
         cubeVelocities[i] = Vec3Make(
-            RandRange(-6.0f, 6.0f),
-            RandRange(-2.0f, 10.0f),
-            RandRange(-6.0f, 6.0f));
+            _RandRange(-6.0f, 6.0f),
+            _RandRange(-2.0f, 10.0f),
+            _RandRange(-6.0f, 6.0f));
 
         cubeRotSpeeds[i] = Vec3Make(
-            RandRange(-4.0f, 4.0f),
-            RandRange(-4.0f, 4.0f),
-            RandRange(-4.0f, 4.0f));
+            _RandRange(-4.0f, 4.0f),
+            _RandRange(-4.0f, 4.0f),
+            _RandRange(-4.0f, 4.0f));
     }
+
+    MaterialMake(&teapotMaterial,
+        Vec3Make(_RandRange(0.15f, 1.0f),
+                 _RandRange(0.15f, 1.0f),
+                 _RandRange(0.15f, 1.0f)),
+        Vec3Make(_RandRange(0.3f, 1.0f),
+                 _RandRange(0.3f, 1.0f),
+                 _RandRange(0.3f, 1.0f)),
+        _RandRange(8.0f, 128.0f),
+        program,
+        checkerTex.handle);
+    ObjectMake(&teapotObject, &teapotMesh, teapotMaterial);
+    teapotObject.pos.x = 0.0f;
+    teapotObject.pos.y = 0.0f;
+    teapotObject.pos.z = 0.0f;
+    teapotObject.scale = Vec3Make(1.0f, 1.0f, 1.0f);
 
     glEnable(GL_DEPTH_TEST);
 
@@ -275,23 +309,9 @@ void Render(void) {
     glBindTexture(GL_TEXTURE_2D, checkerTex.handle);
     glUniform1i(loc_u_texture, 0);
 
-    /* bind the shared mesh once */
-    glBindBuffer(GL_ARRAY_BUFFER, cubeMesh.vBufHandle);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cubeMesh.eBufHandle);
-
-    glEnableVertexAttribArray(loc_a_position);
-    glVertexAttribPointer(loc_a_position, 3, GL_FLOAT, GL_FALSE,
-        8 * sizeof(float), (void*)0);
-
-    glEnableVertexAttribArray(loc_a_normal);
-    glVertexAttribPointer(loc_a_normal, 3, GL_FLOAT, GL_FALSE,
-        8 * sizeof(float), (void*)(3 * sizeof(float)));
-
-    glEnableVertexAttribArray(loc_a_texCoord);
-    glVertexAttribPointer(loc_a_texCoord, 2, GL_FLOAT, GL_FALSE,
-        8 * sizeof(float), (void*)(6 * sizeof(float)));
-
     glUniform3f(loc_u_viewPos, cam.pos.x, cam.pos.y, cam.pos.z);
+
+    MeshBind(&cubeMesh, attrLocs);
 
     for (i = 0; i < CUBE_COUNT; ++i) {
         Mat4Mul(&mvp, &vp, &cubeObjects[i].matModel);
@@ -309,32 +329,47 @@ void Render(void) {
             cubeObjects[i].material.specular.z);
         glUniform1f(loc_u_shininess, cubeObjects[i].material.shininess);
 
-        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+        glDrawElements(GL_TRIANGLES, cubeMesh.indexCount, GL_UNSIGNED_INT, 0);
     }
 
-    glDisableVertexAttribArray(loc_a_position);
-    glDisableVertexAttribArray(loc_a_normal);
-    glDisableVertexAttribArray(loc_a_texCoord);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    MeshUnbind(&cubeMesh, attrLocs);
+
+    MeshBind(&teapotMesh, attrLocs);
+    Mat4Mul(&mvp, &vp, &teapotObject.matModel);
+    glUniformMatrix4fv(loc_u_mvp, 1, GL_FALSE, mvp.m);
+    glUniformMatrix4fv(loc_u_model, 1, GL_FALSE,
+        teapotObject.matModel.m);
+    
+    glUniform3f(loc_u_diffuse,
+        teapotObject.material.diffuse.x,
+        teapotObject.material.diffuse.y,
+        teapotObject.material.diffuse.z);
+    glUniform3f(loc_u_specular,
+        teapotObject.material.specular.x,
+        teapotObject.material.specular.y,
+        teapotObject.material.specular.z);
+    glUniform1f(loc_u_shininess, teapotObject.material.shininess);
+    glDrawElements(GL_TRIANGLES, teapotMesh.indexCount, GL_UNSIGNED_INT, 0);
+    
     glUseProgram(0);
 }
 
 void Shutdown(void) {
     TextureDestroy(&checkerTex);
+    MeshDestroy(&cubeMesh);
+    MeshDestroy(&teapotMesh);
 
-    if (cubeMesh.vBufHandle) {
-        glDeleteBuffers(1, &cubeMesh.vBufHandle);
-        cubeMesh.vBufHandle = 0;
-    }
-    if (cubeMesh.eBufHandle) {
-        glDeleteBuffers(1, &cubeMesh.eBufHandle);
-        cubeMesh.eBufHandle = 0;
-    }
     if (program) {
         glDeleteProgram(program);
         program = 0;
     }
 
     ArenaDestroy(g_arena);
+}
+
+/* Temporary helpers for the cube demo */
+
+/* returns a float in [lo, hi] */
+static float _RandRange(float lo, float hi) {
+    return lo + (float)rand() / (float)RAND_MAX * (hi - lo);
 }
