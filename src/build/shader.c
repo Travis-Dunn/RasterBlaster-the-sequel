@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "shader.h"
 #include "gl_bindings.h"
 

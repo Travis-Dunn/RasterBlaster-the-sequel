@@ -1,24 +1,27 @@
-#include "globals.h"
 #include "win32.h"
+#include <stdio.h>
+#include <string.h>
+#include "globals.h"
 #include "demo.h"
 #include "timer_platform.h"
 #include "gl_bindings.h"
 
 int running = 0;
 Timer* timer;
-
-/* temp */
-unsigned char keys[256] = {0};
+LRESULT CALLBACK MainWindowCallback(HWND hWnd, UINT msg, WPARAM wParam,
+        LPARAM lParam);
+int CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
+        LPSTR lpCmdLine, int nCmdShow);
 
 LRESULT CALLBACK MainWindowCallback(HWND hWnd, UINT msg, WPARAM wParam,
         LPARAM lParam) {
     LRESULT ret = 0;
     switch (msg) {
     case WM_KEYDOWN: {
-        if (wParam < 256) keys[wParam] = 1;
+        if (wParam < 256) g_keys[wParam] = 1;
     } break;
     case WM_KEYUP: {
-        if (wParam < 256) keys[wParam] = 0;
+        if (wParam < 256) g_keys[wParam] = 0;
     } break;
     case WM_DESTROY: {
         running = 0;
@@ -43,7 +46,6 @@ int CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     HDC hdc;
     HGLRC glrc;
     PIXELFORMATDESCRIPTOR pfd;
-    GLenum glewErr;
     MSG msg;
 
     memset(&windowClass, 0, sizeof(windowClass));
@@ -105,14 +107,6 @@ int CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         return 1;
     }
 
-    /*
-    glewErr = glewInit();
-    if (glewErr != GLEW_OK) {
-        fprintf(stderr, "GLEW init failed: %s\n", glewGetErrorString(glewErr));
-        return 1;
-    }
-    */
-
     printf("OpenGL Vendor: %s\n", glGetString(GL_VENDOR));
     printf("OpenGL Renderer: %s\n", glGetString(GL_RENDERER));
     printf("OpenGL Version: %s\n", glGetString(GL_VERSION));
@@ -121,6 +115,9 @@ int CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
     ShowWindow(windowHandle, nCmdShow);
     UpdateWindow(windowHandle);
+
+    g_windowWidth = WINDOW_WIDTH;
+    g_windowHeight = WINDOW_HEIGHT;
 
     if (!(timer = TimerCreate())) return 1;
 

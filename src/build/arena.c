@@ -1,5 +1,4 @@
 #include "arena_platform.h"
-#include <stddef.h>
 #include <stdio.h>
 
 #define ARENA_ALIGN (sizeof(void*))
@@ -26,5 +25,7 @@ void* ArenaAlloc(Arena* a, unsigned long size) {
 }
 
 void ArenaClear(Arena* a) {
+    printf("ArenaClear: reset offset from %lu/%lu to 0\n",
+            a->offset, a->size);
     a->offset = 0;
 }

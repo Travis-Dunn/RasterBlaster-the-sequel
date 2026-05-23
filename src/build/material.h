@@ -1,7 +1,7 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
-#include "win32.h"
+#include "gl_bindings.h"
 #include "maths.h"
 
 typedef struct {

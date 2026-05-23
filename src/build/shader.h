@@ -1,7 +1,7 @@
 #ifndef SHADER_H
 #define SHADER_H
 
-#include "win32.h"
+#include "gl_bindings.h"
 
 GLuint ShaderCompile(const char* src, GLenum type);
 

@@ -72,7 +72,7 @@ static int IsIntType(const char* typeStr) {
     return 1;
 }
 
-int PlyLoad(const char* path, Mesh* out) {
+int PlyLoad(Arena* arena, const char* path, Mesh* out) {
     FILE* f;
     char line[MAX_LINE];
     char word[64], typeStr[64], nameStr[64];
@@ -111,7 +111,7 @@ int PlyLoad(const char* path, Mesh* out) {
     while (fgets(line, MAX_LINE, f)) {
         /* strip newline */
         {
-            size_t len = strlen(line);
+            unsigned long len = strlen(line);
             while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r'))
                 line[--len] = '\0';
         }
@@ -212,14 +212,14 @@ int PlyLoad(const char* path, Mesh* out) {
     out->vBufSize = vertCount * out->fmt.stride;
     out->eBufSize = faceCount * 3 * sizeof(unsigned int);
 
-    vBuf = (unsigned char*)malloc(out->vBufSize);
+    vBuf = (unsigned char*)ArenaAlloc(arena, out->vBufSize);
     if (!vBuf) {
         fclose(f);
         return PLY_ERR_ALLOC;
     }
     memset(vBuf, 0, out->vBufSize);
 
-    eBuf = (unsigned int*)malloc(out->eBufSize);
+    eBuf = (unsigned int*)ArenaAlloc(arena, out->eBufSize);
     if (!eBuf) {
         free(vBuf);
         fclose(f);

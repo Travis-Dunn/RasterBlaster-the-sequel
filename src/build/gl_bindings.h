@@ -2,6 +2,7 @@
 #define GL_BINDINGS_H
 
 #include <GL/gl.h>
+#include <stddef.h>
 
 #ifndef APIENTRY
 #define APIENTRY
@@ -18,6 +19,8 @@
  *
  * Call LoadGLFunctions() once, after creating a valid GL context
  * but before any rendering code runs.
+ *
+ * Requires GL 2.1
  */
 
 /* GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_STATIC_DRAW, etc.

@@ -48,48 +48,48 @@ PFNGLUNIFORMMATRIX4FVPROC           glUniformMatrix4fv           = NULL;
 
 /*****************************    Loader    ***********************************/
 
-#define LOAD(name)                                                      \
-    name = (typeof(name))wglGetProcAddress(#name);                      \
+#define LOAD(type, name)                                                \
+    name = (type)wglGetProcAddress(#name);                              \
     if (!name) {                                                        \
-        fprintf(stderr, "Failed to load GL function: %s\n", #name);    	\
+        fprintf(stderr, "Failed to load GL function: %s\n", #name);    \
         ok = 0;                                                         \
     }
 
 int LoadGLFunctions(void) {
     int ok = 1;
 
-    LOAD(glGenBuffers);
-    LOAD(glDeleteBuffers);
-    LOAD(glBindBuffer);
-    LOAD(glBufferData);
+    LOAD(PFNGLGENBUFFERSPROC,            glGenBuffers);
+    LOAD(PFNGLDELETEBUFFERSPROC,         glDeleteBuffers);
+    LOAD(PFNGLBINDBUFFERPROC,            glBindBuffer);
+    LOAD(PFNGLBUFFERDATAPROC,            glBufferData);
 
-    LOAD(glActiveTexture);
-    LOAD(glUniform1i);
+    LOAD(PFNGLACTIVETEXTUREPROC,         glActiveTexture);
+    LOAD(PFNGLUNIFORM1IPROC,             glUniform1i);
 
-    LOAD(glCreateShader);
-    LOAD(glShaderSource);
-    LOAD(glCompileShader);
-    LOAD(glGetShaderiv);
-    LOAD(glGetShaderInfoLog);
-    LOAD(glDeleteShader);
+    LOAD(PFNGLCREATESHADERPROC,          glCreateShader);
+    LOAD(PFNGLSHADERSOURCEPROC,          glShaderSource);
+    LOAD(PFNGLCOMPILESHADERPROC,         glCompileShader);
+    LOAD(PFNGLGETSHADERIVPROC,           glGetShaderiv);
+    LOAD(PFNGLGETSHADERINFOLOGPROC,      glGetShaderInfoLog);
+    LOAD(PFNGLDELETESHADERPROC,          glDeleteShader);
 
-    LOAD(glCreateProgram);
-    LOAD(glAttachShader);
-    LOAD(glLinkProgram);
-    LOAD(glGetProgramiv);
-    LOAD(glGetProgramInfoLog);
-    LOAD(glDetachShader);
-    LOAD(glDeleteProgram);
-    LOAD(glUseProgram);
+    LOAD(PFNGLCREATEPROGRAMPROC,         glCreateProgram);
+    LOAD(PFNGLATTACHSHADERPROC,          glAttachShader);
+    LOAD(PFNGLLINKPROGRAMPROC,           glLinkProgram);
+    LOAD(PFNGLGETPROGRAMIVPROC,          glGetProgramiv);
+    LOAD(PFNGLGETPROGRAMINFOLOGPROC,     glGetProgramInfoLog);
+    LOAD(PFNGLDETACHSHADERPROC,          glDetachShader);
+    LOAD(PFNGLDELETEPROGRAMPROC,         glDeleteProgram);
+    LOAD(PFNGLUSEPROGRAMPROC,            glUseProgram);
 
-    LOAD(glGetAttribLocation);
-    LOAD(glEnableVertexAttribArray);
-    LOAD(glDisableVertexAttribArray);
-    LOAD(glVertexAttribPointer);
-    LOAD(glGetUniformLocation);
-    LOAD(glUniform1f);
-    LOAD(glUniform3f);
-    LOAD(glUniformMatrix4fv);
+    LOAD(PFNGLGETATTRIBLOCATIONPROC,         glGetAttribLocation);
+    LOAD(PFNGLENABLEVERTEXATTRIBARRAYPROC,   glEnableVertexAttribArray);
+    LOAD(PFNGLDISABLEVERTEXATTRIBARRAYPROC,  glDisableVertexAttribArray);
+    LOAD(PFNGLVERTEXATTRIBPOINTERPROC,       glVertexAttribPointer);
+    LOAD(PFNGLGETUNIFORMLOCATIONPROC,        glGetUniformLocation);
+    LOAD(PFNGLUNIFORM1FPROC,                 glUniform1f);
+    LOAD(PFNGLUNIFORM3FPROC,                 glUniform3f);
+    LOAD(PFNGLUNIFORMMATRIX4FVPROC,          glUniformMatrix4fv);
 
     return ok;
 }

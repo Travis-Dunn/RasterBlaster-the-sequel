@@ -42,6 +42,20 @@ Texture TextureMakeCheckerboard(int width, int height, int checkSize,
     return tex;
 }
 
+void TextureFromBmp(Texture* tex, BmpImage* bmp) {
+    tex->width = bmp->width;
+    tex->height = bmp->height;
+    glGenTextures(1, &tex->handle);
+    glBindTexture(GL_TEXTURE_2D, tex->handle);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, bmp->width, bmp->height, 0,
+            GL_RGBA, GL_UNSIGNED_BYTE, bmp->pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void TextureDestroy(Texture* tex) {
     if (tex->handle) {
         glDeleteTextures(1, &tex->handle);

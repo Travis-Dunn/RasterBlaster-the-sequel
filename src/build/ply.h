@@ -1,6 +1,7 @@
 #ifndef PLY_H
 #define PLY_H
 
+#include "arena.h"
 #include "mesh.h"
 
 #define PLY_SUCCESS             0
@@ -33,6 +34,6 @@
  * On failure, returns one of the PLY_ERR_* codes and the
  * Mesh is left in an undefined state.
  */
-int PlyLoad(const char* path, Mesh* out);
+int PlyLoad(Arena* arena, const char* path, Mesh* out);
 
 #endif /* PLY_H */

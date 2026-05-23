@@ -11,6 +11,9 @@
  *
  * This file is only compiled on Windows. long long, __int64,
  * LARGE_INTEGER, etc. are all fine here.
+ *
+ * TODO: Apparently QueryPerformanceCounter can return NULL - handle this,
+ * even if it's just a log and exit.
  */
 
 static TimerTick LargeIntToTick(LARGE_INTEGER li)

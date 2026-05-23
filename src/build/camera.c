@@ -192,7 +192,6 @@ void CameraUpdate(Camera* cam) {
     frustumDirty = cam->viewDirty || cam->projDirty;
 
     if (cam->viewDirty) {
-        if (1) {
         /* Apply local-space translation */
         dx = Vec3Scale(cam->right, cam->dPosLocal.x);
         dy = Vec3Scale(cam->up, cam->dPosLocal.y);
@@ -235,11 +234,9 @@ void CameraUpdate(Camera* cam) {
         cam->dRotLocal = Vec3Make(0.0f, 0.0f, 0.0f);
 
         cam->viewDirty = 0;
-        }
     }
 
     if (cam->projDirty) {
-        if (1) {
         /* Apply and clamp FOV change */
         newFov = cam->fov + cam->dFov;
         if (newFov > cam->fovMax) newFov = cam->fovMax;
@@ -255,7 +252,6 @@ void CameraUpdate(Camera* cam) {
         cam->fovDegrees = (float)FDEGS(cam->fov);
 
         cam->projDirty = 0;
-        }
     }
 
     if (frustumDirty) {
